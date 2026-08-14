@@ -4,28 +4,40 @@ import {
   SelectableEvent,
   RendererTournament,
   RendererEvent,
-  RendererOriginPhaseLink,
+  RendererPhaseLink,
   RendererPhase,
   NewOriginPhaseLink,
 } from '../common/types';
 
-function toRendererOriginPhaseLinks(jsonPhaseLinks: any[], phaseId: number) {
-  return jsonPhaseLinks
-    .filter((jsonPhaseLink) => jsonPhaseLink.originPhaseId === phaseId)
-    .map(
-      (jsonPhaseLink): RendererOriginPhaseLink => ({
-        id: jsonPhaseLink.id,
-        destPhaseId: jsonPhaseLink.destPhaseId,
-        maintainMatchup: jsonPhaseLink.maintainMatchup,
-        isDefault: jsonPhaseLink.isDefault,
-        type: jsonPhaseLink.type,
-        destSeedOrder: jsonPhaseLink.destSeedOrder,
-        destBracketSide: jsonPhaseLink.destBracketSide,
-        originPlacement: jsonPhaseLink.originPlacement,
-        originPhaseId: jsonPhaseLink.originPhaseId,
-        originLosses: jsonPhaseLink.originLosses,
-      }),
-    );
+function toRendererPhaseLink(jsonPhaseLink: any): RendererPhaseLink {
+  return {
+    id: jsonPhaseLink.id,
+    numSeeds: jsonPhaseLink.numSeeds,
+    destPhaseId: jsonPhaseLink.destPhaseId,
+    maintainMatchup: jsonPhaseLink.maintainMatchup,
+    isDefault: jsonPhaseLink.isDefault,
+    type: jsonPhaseLink.type,
+    destSeedOrder: jsonPhaseLink.destSeedOrder,
+    destBracketSide: jsonPhaseLink.destBracketSide,
+    originPlacement: jsonPhaseLink.originPlacement,
+    originPhaseId: jsonPhaseLink.originPhaseId,
+    originLosses: jsonPhaseLink.originLosses,
+  };
+}
+
+function toDestOriginRendererPhaseLinks(
+  jsonPhaseLinks: any[],
+  phaseId: number,
+) {
+  return {
+    originPhaseLinks: jsonPhaseLinks
+      .filter((jsonPhaseLink) => jsonPhaseLink.originPhaseId === phaseId)
+      .map(toRendererPhaseLink),
+    destPhaseLinks: jsonPhaseLinks
+      .filter((jsonPhaseLink) => jsonPhaseLink.destPhaseId === phaseId)
+      .map(toRendererPhaseLink)
+      .sort((a, b) => a.destSeedOrder - b.destSeedOrder),
+  };
 }
 
 export default async function setupIPCs() {
@@ -314,14 +326,17 @@ export default async function setupIPCs() {
         }
 
         const { id } = jsonPhase;
-        let originPhaseLinks: RendererOriginPhaseLink[] = [];
+        let destPhaseLinks: RendererPhaseLink[] = [];
+        let originPhaseLinks: RendererPhaseLink[] = [];
         const jsonPhaseLinks = json.entities?.phaseLink;
         if (Array.isArray(jsonPhaseLinks)) {
-          originPhaseLinks = toRendererOriginPhaseLinks(jsonPhaseLinks, id);
+          ({ destPhaseLinks, originPhaseLinks } =
+            toDestOriginRendererPhaseLinks(jsonPhaseLinks, id));
         }
 
         phases.push({
           id,
+          destPhaseLinks,
           originPhaseLinks,
           name: jsonPhase.name,
           bracketType: jsonPhase.bracketType,
@@ -343,13 +358,13 @@ export default async function setupIPCs() {
     async (
       event,
       phaseId: number,
-      originPhaseLinks: (NewOriginPhaseLink | RendererOriginPhaseLink)[],
+      originPhaseLinksIn: (NewOriginPhaseLink | RendererPhaseLink)[],
     ): Promise<RendererPhase> => {
       const json = await fetchWithCookie(
         `https://www.start.gg/api/-/rest/phase/${phaseId}`,
         'PUT',
         JSON.stringify({
-          originPhaseLinks,
+          originPhaseLinks: originPhaseLinksIn,
         }),
       );
       if (!Array.isArray(json.entities?.phase)) {
@@ -368,12 +383,15 @@ export default async function setupIPCs() {
         throw new Error('no phaseLink array');
       }
 
+      const { destPhaseLinks, originPhaseLinks } =
+        toDestOriginRendererPhaseLinks(jsonPhaseLinks, phaseId);
       return {
         id: phaseId,
         name: jsonPhase.name,
         bracketType: jsonPhase.bracketType,
         groupCount: jsonPhase.groupCount,
-        originPhaseLinks: toRendererOriginPhaseLinks(jsonPhaseLinks, phaseId),
+        destPhaseLinks,
+        originPhaseLinks,
         numProgressing: jsonPhase.numProgressing ?? 0,
         winnersTargetPhaseId: jsonPhase.winnersTargetPhaseId,
       };
@@ -416,12 +434,15 @@ export default async function setupIPCs() {
         throw new Error('no phaseLink array');
       }
 
+      const { destPhaseLinks, originPhaseLinks } =
+        toDestOriginRendererPhaseLinks(jsonPhaseLinks, phaseId);
       return {
         id: phaseId,
         name: jsonPhase.name,
         bracketType: jsonPhase.bracketType,
         groupCount: jsonPhase.groupCount,
-        originPhaseLinks: toRendererOriginPhaseLinks(jsonPhaseLinks, phaseId),
+        destPhaseLinks,
+        originPhaseLinks,
         numProgressing: jsonPhase.numProgressing ?? 0,
         winnersTargetPhaseId: jsonPhase.winnersTargetPhaseId,
       };

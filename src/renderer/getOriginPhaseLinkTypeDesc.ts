@@ -2,14 +2,17 @@ import {
   losersPlacementToTopN,
   singleElimPlacementToTopN,
 } from '../common/constants';
-import { RendererOriginPhaseLink } from '../common/types';
+import { RendererPhaseLink } from '../common/types';
 import withOrdinalSuffix from './withOrdinalSuffix';
 
 export default function getOriginPhaseLinkTypeDesc(
-  originPhaseLink: RendererOriginPhaseLink,
+  originPhaseLink: RendererPhaseLink,
   bracketType: number,
 ) {
   if (originPhaseLink.type === 1) {
+    if (originPhaseLink.originPlacement === null) {
+      throw new Error('Unexpected null originPlacement');
+    }
     if (bracketType === 1) {
       if (originPhaseLink.originLosses === 0) {
         if (originPhaseLink.originPlacement === 1) {
@@ -30,13 +33,13 @@ export default function getOriginPhaseLinkTypeDesc(
     if (bracketType === 2) {
       if (originPhaseLink.originLosses === 0) {
         if (originPhaseLink.originPlacement <= 2) {
-          return `1st (Winners)`;
+          return `1st (W)`;
         }
-        return `Top ${originPhaseLink.originPlacement - 1} (Winners)`;
+        return `Top ${originPhaseLink.originPlacement - 1} (W)`;
       }
       if (originPhaseLink.originLosses === 1) {
         if (originPhaseLink.originPlacement === 2) {
-          return '2nd (Losers)';
+          return '2nd (L)';
         }
         const topN = losersPlacementToTopN.get(originPhaseLink.originPlacement);
         if (topN === undefined) {
@@ -44,7 +47,7 @@ export default function getOriginPhaseLinkTypeDesc(
             `Unexpected: ${withOrdinalSuffix(originPhaseLink.originPlacement)} place`,
           );
         }
-        return `Top ${topN} (Losers)`;
+        return `Top ${topN} (L)`;
       }
       return withOrdinalSuffix(originPhaseLink.originPlacement);
     }

@@ -5,9 +5,9 @@ export default function getDestBracketSideDesc(
   let destBracketSideDesc = '';
   if (destBracketType === 2) {
     if (destBracketSide === 1) {
-      destBracketSideDesc = ' (Winners)';
+      destBracketSideDesc = ' (W)';
     } else {
-      destBracketSideDesc = ' (Losers)';
+      destBracketSideDesc = ' (L)';
     }
   }
   return destBracketSideDesc;

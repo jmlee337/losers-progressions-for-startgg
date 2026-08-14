@@ -19,7 +19,7 @@ import { JSX, useCallback, useEffect, useMemo, useState } from 'react';
 import { DeleteForever } from '@mui/icons-material';
 import {
   NewOriginPhaseLink,
-  RendererOriginPhaseLink,
+  RendererPhaseLink,
   RendererPhase,
 } from '../common/types';
 import getBracketTypeDesc from './getBracketTypeDesc';
@@ -73,7 +73,7 @@ function bracketTypeToMenuItems(bracketType: number) {
 function getNextPlacement(phase: RendererPhase) {
   const placementMax = Math.max(
     ...phase.originPhaseLinks.map(
-      (originPhaseLink) => originPhaseLink.originPlacement,
+      (originPhaseLink) => originPhaseLink.originPlacement!,
     ),
   );
   if (phase.numProgressing > placementMax) {
@@ -138,15 +138,13 @@ function getPlacements(start: number, bracketType: number) {
 export default function SelectedPhase({
   phase,
   setPhase,
-  phaseIdToName,
-  phaseIdToBracketType,
+  idToPhase,
   refreshEvent,
   openError,
 }: {
   phase: RendererPhase | null;
   setPhase: (phase: RendererPhase | null) => void;
-  phaseIdToName: Map<number, string>;
-  phaseIdToBracketType: Map<number, number>;
+  idToPhase: Map<number, RendererPhase>;
   refreshEvent: () => Promise<void>;
   openError: (message: string) => void;
 }) {
@@ -169,6 +167,7 @@ export default function SelectedPhase({
             winnersTargetPhaseId,
           ),
         );
+        await refreshEvent();
       } catch (e: unknown) {
         if (e instanceof Error) {
           openError(e.message);
@@ -177,13 +176,13 @@ export default function SelectedPhase({
         setFetching(false);
       }
     },
-    [openError, setPhase],
+    [openError, refreshEvent, setPhase],
   );
 
   const putOriginPhaseLinks = useCallback(
     async (
       phaseId: number,
-      newOriginPhaseLinks: (NewOriginPhaseLink | RendererOriginPhaseLink)[],
+      newOriginPhaseLinks: (NewOriginPhaseLink | RendererPhaseLink)[],
     ) => {
       try {
         setFetching(true);
@@ -193,6 +192,7 @@ export default function SelectedPhase({
             newOriginPhaseLinks,
           ),
         );
+        await refreshEvent();
       } catch (e: unknown) {
         if (e instanceof Error) {
           openError(e.message);
@@ -201,7 +201,7 @@ export default function SelectedPhase({
         setFetching(false);
       }
     },
-    [openError, setPhase],
+    [openError, refreshEvent, setPhase],
   );
 
   const originPhaseLinkMenuItems = useMemo(() => {
@@ -210,37 +210,35 @@ export default function SelectedPhase({
       return arr;
     }
 
-    Array.from(phaseIdToBracketType.entries()).forEach(
-      ([phaseId, bracketType]) => {
-        if (phase.id === phaseId) {
-          return;
-        }
+    Array.from(idToPhase.entries()).forEach(([phaseId, { bracketType }]) => {
+      if (phase.id === phaseId) {
+        return;
+      }
 
-        if (bracketType === 2) {
-          arr.push(
-            <MenuItem value={`${phaseId}-1`} key={`${phaseId}-1`}>
-              {phaseIdToName.get(phaseId)}
-              {getDestBracketSideDesc(1, bracketType)}
-            </MenuItem>,
-          );
-          arr.push(
-            <MenuItem value={`${phaseId}-2`} key={`${phaseId}-2`}>
-              {phaseIdToName.get(phaseId)}
-              {getDestBracketSideDesc(2, bracketType)}
-            </MenuItem>,
-          );
-        } else {
-          arr.push(
-            <MenuItem value={`${phaseId}-1`} key={`${phaseId}-1`}>
-              {phaseIdToName.get(phaseId)}
-              {getDestBracketSideDesc(1, bracketType)}
-            </MenuItem>,
-          );
-        }
-      },
-    );
+      if (bracketType === 2) {
+        arr.push(
+          <MenuItem value={`${phaseId}-1`} key={`${phaseId}-1`}>
+            {idToPhase.get(phaseId)?.name}
+            {getDestBracketSideDesc(1, bracketType)}
+          </MenuItem>,
+        );
+        arr.push(
+          <MenuItem value={`${phaseId}-2`} key={`${phaseId}-2`}>
+            {idToPhase.get(phaseId)?.name}
+            {getDestBracketSideDesc(2, bracketType)}
+          </MenuItem>,
+        );
+      } else {
+        arr.push(
+          <MenuItem value={`${phaseId}-1`} key={`${phaseId}-1`}>
+            {idToPhase.get(phaseId)?.name}
+            {getDestBracketSideDesc(1, bracketType)}
+          </MenuItem>,
+        );
+      }
+    });
     return arr;
-  }, [phase, phaseIdToName, phaseIdToBracketType]);
+  }, [phase, idToPhase]);
 
   const showNumProgressing = useMemo(() => {
     if (!phase) {
@@ -264,7 +262,7 @@ export default function SelectedPhase({
         return false;
       }
       const topN = singleElimPlacementToTopN.get(
-        originPhaseLink.originPlacement,
+        originPhaseLink.originPlacement!,
       );
       if (topN === undefined || topN !== phase.numProgressing) {
         return false;
@@ -310,7 +308,7 @@ export default function SelectedPhase({
 
       // is there also a way to check winnersTopN?
       const losersTopN = losersPlacementToTopN.get(
-        losersOriginPhaseLink.originPlacement,
+        losersOriginPhaseLink.originPlacement!,
       );
       if (losersTopN === undefined || losersTopN !== phase.numProgressing) {
         return false;
@@ -364,14 +362,14 @@ export default function SelectedPhase({
       return [];
     }
 
-    return Array.from(phaseIdToName.entries())
+    return Array.from(idToPhase.entries())
       .filter(([phaseId]) => phaseId !== phase.id)
-      .map(([phaseId, name]) => (
+      .map(([phaseId, { name }]) => (
         <MenuItem value={phaseId} key={phaseId}>
           {name}
         </MenuItem>
       ));
-  }, [phase, phaseIdToName]);
+  }, [phase, idToPhase]);
 
   const placementMenuItems = useMemo(() => {
     if (
@@ -420,7 +418,6 @@ export default function SelectedPhase({
     <Dialog
       open={phase !== null}
       onClose={() => {
-        refreshEvent();
         setPhase(null);
       }}
     >
@@ -455,22 +452,38 @@ export default function SelectedPhase({
                     style={{ marginLeft: '8px' }}
                     value={`${originPhaseLink.destPhaseId}-${originPhaseLink.destBracketSide}`}
                     onChange={(event) => {
-                      const [destPhaseId, destBracketSide] =
-                        event.target.value.split('-');
+                      const [destPhaseId, destBracketSide] = event.target.value
+                        .split('-')
+                        .map((str) => Number.parseInt(str, 10));
                       const newOriginPhaseLinks = structuredClone(
                         phase.originPhaseLinks,
                       );
+
+                      let destSeedOrder = 99;
+                      const destPhase = idToPhase.get(destPhaseId);
+                      if (
+                        destPhase &&
+                        destPhase.bracketType === 2 &&
+                        destBracketSide === 1
+                      ) {
+                        for (
+                          let i = 0;
+                          i < destPhase.destPhaseLinks.length;
+                          i += 1
+                        ) {
+                          if (destPhase.destPhaseLinks[i].destBracketSide > 1) {
+                            destSeedOrder = i;
+                            break;
+                          }
+                        }
+                      }
+
                       // eslint-disable-next-line no-restricted-syntax
                       for (const newOriginPhaseLink of newOriginPhaseLinks) {
                         if (newOriginPhaseLink.id === originPhaseLink.id) {
-                          newOriginPhaseLink.destPhaseId = Number.parseInt(
-                            destPhaseId,
-                            10,
-                          );
-                          newOriginPhaseLink.destBracketSide = Number.parseInt(
-                            destBracketSide,
-                            10,
-                          );
+                          newOriginPhaseLink.destPhaseId = destPhaseId;
+                          newOriginPhaseLink.destBracketSide = destBracketSide;
+                          newOriginPhaseLink.destSeedOrder = destSeedOrder;
                         }
                       }
                       putOriginPhaseLinks(phase.id, newOriginPhaseLinks);
@@ -661,12 +674,32 @@ export default function SelectedPhase({
                       } else if (phase.bracketType === 2) {
                         originLosses = 2;
                       }
+
+                      let destSeedOrder = 99;
+                      const destPhase = idToPhase.get(destPhaseId);
+                      if (
+                        destPhase &&
+                        destPhase.bracketType === 2 &&
+                        destBracketSide === 1
+                      ) {
+                        for (
+                          let i = 0;
+                          i < destPhase.destPhaseLinks.length;
+                          i += 1
+                        ) {
+                          if (destPhase.destPhaseLinks[i].destBracketSide > 1) {
+                            destSeedOrder = i;
+                            break;
+                          }
+                        }
+                      }
+
                       const newOriginPhaseLinks = structuredClone(
                         phase.originPhaseLinks,
-                      ) as (NewOriginPhaseLink | RendererOriginPhaseLink)[];
+                      ) as (NewOriginPhaseLink | RendererPhaseLink)[];
                       if (placement === 'remainder') {
                         const newOriginPhaseLink: NewOriginPhaseLink = {
-                          cId: `${phase.id}-99`,
+                          cId: `${phase.id}-${destSeedOrder}`,
                           destPhaseId,
                           destBracketSide,
                           type: 2,
@@ -675,12 +708,12 @@ export default function SelectedPhase({
                           originLosses,
                           maintainMatchup: false,
                           isDefault: false,
-                          destSeedOrder: 99,
+                          destSeedOrder,
                         };
                         newOriginPhaseLinks.push(newOriginPhaseLink);
                       } else {
                         const newOriginPhaseLink: NewOriginPhaseLink = {
-                          cId: `${phase.id}-99`,
+                          cId: `${phase.id}-${destSeedOrder}`,
                           destPhaseId,
                           destBracketSide,
                           type: 1,
@@ -689,7 +722,7 @@ export default function SelectedPhase({
                           originLosses,
                           maintainMatchup: false,
                           isDefault: false,
-                          destSeedOrder: 99,
+                          destSeedOrder,
                         };
                         newOriginPhaseLinks.push(newOriginPhaseLink);
                       }

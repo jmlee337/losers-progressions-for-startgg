@@ -17,6 +17,7 @@ import SelectedPhase from './SelectedPhase';
 import getBracketTypeDesc from './getBracketTypeDesc';
 import getOriginPhaseLinkTypeDesc from './getOriginPhaseLinkTypeDesc';
 import getDestBracketSideDesc from './getDestBracketSideDesc';
+import getOriginBracketSideDesc from './getOriginBracketSideDesc';
 
 const Cell = styled(TableCell)`
   padding: 4px;
@@ -35,12 +36,8 @@ export default function SelectedEvent({
     null,
   );
 
-  const phaseIdToName = useMemo(
-    () => new Map(event.phases.map((phase) => [phase.id, phase.name])),
-    [event.phases],
-  );
-  const phaseIdToBracketType = useMemo(
-    () => new Map(event.phases.map((phase) => [phase.id, phase.bracketType])),
+  const idToPhase = useMemo(
+    () => new Map(event.phases.map((phase) => [phase.id, phase])),
     [event.phases],
   );
 
@@ -58,33 +55,67 @@ export default function SelectedEvent({
     >
       {event.phases.map((phase) => (
         <Card key={phase.id}>
-          <CardContent>
+          <CardContent style={{ display: 'flex', flexDirection: 'column' }}>
             <Typography variant="h5">{phase.name}</Typography>
             <Typography variant="caption">
               {getBracketTypeDesc(phase.bracketType)} x{phase.groupCount}
             </Typography>
+            {phase.destPhaseLinks.length > 0 && (
+              <>
+                <Typography style={{ marginTop: '8px' }}>In</Typography>
+                <Table size="small">
+                  <TableBody>
+                    {phase.destPhaseLinks.map((destPhaseLink) => (
+                      <TableRow key={destPhaseLink.id}>
+                        <Cell>{destPhaseLink.numSeeds}</Cell>
+                        <Cell>
+                          {destPhaseLink.originPhaseId === null
+                            ? 'Seeded'
+                            : idToPhase.get(destPhaseLink.originPhaseId)?.name}
+                          {destPhaseLink.originPhaseId !== null &&
+                            getOriginBracketSideDesc(
+                              idToPhase.get(destPhaseLink.originPhaseId)!
+                                .bracketType,
+                              destPhaseLink,
+                            )}
+                        </Cell>
+                        {phase.bracketType === 2 && (
+                          <Cell>
+                            {destPhaseLink.destBracketSide === 1 ? 'W' : 'L'}
+                          </Cell>
+                        )}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </>
+            )}
             {phase.originPhaseLinks.length > 0 && (
-              <Table size="small">
-                <TableBody>
-                  {phase.originPhaseLinks.map((originPhaseLink) => (
-                    <TableRow key={originPhaseLink.id}>
-                      <Cell>
-                        {getOriginPhaseLinkTypeDesc(
-                          originPhaseLink,
-                          phase.bracketType,
-                        )}
-                      </Cell>
-                      <Cell>
-                        {phaseIdToName.get(originPhaseLink.destPhaseId)}
-                        {getDestBracketSideDesc(
-                          originPhaseLink.destBracketSide,
-                          phaseIdToBracketType.get(originPhaseLink.destPhaseId),
-                        )}
-                      </Cell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <>
+                <Typography style={{ marginTop: '8px' }}>Out</Typography>
+                <Table size="small">
+                  <TableBody>
+                    {phase.originPhaseLinks.map((originPhaseLink) => (
+                      <TableRow key={originPhaseLink.id}>
+                        <Cell>
+                          {getOriginPhaseLinkTypeDesc(
+                            originPhaseLink,
+                            phase.bracketType,
+                          )}
+                        </Cell>
+                        <Cell>
+                          {idToPhase.get(originPhaseLink.destPhaseId)?.name}
+                          {getDestBracketSideDesc(
+                            originPhaseLink.destBracketSide,
+                            idToPhase.get(originPhaseLink.destPhaseId)
+                              ?.bracketType,
+                          )}
+                        </Cell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </>
             )}
           </CardContent>
           <CardActions>
@@ -101,8 +132,7 @@ export default function SelectedEvent({
       <SelectedPhase
         phase={selectedPhase}
         setPhase={setSelectedPhase}
-        phaseIdToName={phaseIdToName}
-        phaseIdToBracketType={phaseIdToBracketType}
+        idToPhase={idToPhase}
         refreshEvent={refresh}
         openError={openError}
       />
