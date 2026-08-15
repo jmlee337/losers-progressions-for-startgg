@@ -19,7 +19,7 @@ import { JSX, useCallback, useEffect, useMemo, useState } from 'react';
 import { DeleteForever } from '@mui/icons-material';
 import {
   NewOriginPhaseLink,
-  RendererPhaseLink,
+  RendererOriginPhaseLink,
   RendererPhase,
 } from '../common/types';
 import getBracketTypeDesc from './getBracketTypeDesc';
@@ -73,7 +73,7 @@ function bracketTypeToMenuItems(bracketType: number) {
 function getNextPlacement(phase: RendererPhase) {
   const placementMax = Math.max(
     ...phase.originPhaseLinks.map(
-      (originPhaseLink) => originPhaseLink.originPlacement!,
+      (originPhaseLink) => originPhaseLink.originPlacement,
     ),
   );
   if (phase.numProgressing > placementMax) {
@@ -182,7 +182,7 @@ export default function SelectedPhase({
   const putOriginPhaseLinks = useCallback(
     async (
       phaseId: number,
-      newOriginPhaseLinks: (NewOriginPhaseLink | RendererPhaseLink)[],
+      newOriginPhaseLinks: (NewOriginPhaseLink | RendererOriginPhaseLink)[],
     ) => {
       try {
         setFetching(true);
@@ -262,7 +262,7 @@ export default function SelectedPhase({
         return false;
       }
       const topN = singleElimPlacementToTopN.get(
-        originPhaseLink.originPlacement!,
+        originPhaseLink.originPlacement,
       );
       if (topN === undefined || topN !== phase.numProgressing) {
         return false;
@@ -308,7 +308,7 @@ export default function SelectedPhase({
 
       // is there also a way to check winnersTopN?
       const losersTopN = losersPlacementToTopN.get(
-        losersOriginPhaseLink.originPlacement!,
+        losersOriginPhaseLink.originPlacement,
       );
       if (losersTopN === undefined || losersTopN !== phase.numProgressing) {
         return false;
@@ -696,7 +696,7 @@ export default function SelectedPhase({
 
                       const newOriginPhaseLinks = structuredClone(
                         phase.originPhaseLinks,
-                      ) as (NewOriginPhaseLink | RendererPhaseLink)[];
+                      ) as (NewOriginPhaseLink | RendererOriginPhaseLink)[];
                       if (placement === 'remainder') {
                         const newOriginPhaseLink: NewOriginPhaseLink = {
                           cId: `${phase.id}-${destSeedOrder}`,

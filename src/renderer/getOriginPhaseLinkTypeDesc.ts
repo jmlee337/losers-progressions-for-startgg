@@ -2,11 +2,11 @@ import {
   losersPlacementToTopN,
   singleElimPlacementToTopN,
 } from '../common/constants';
-import { RendererPhaseLink } from '../common/types';
+import { RendererOriginPhaseLink } from '../common/types';
 import withOrdinalSuffix from './withOrdinalSuffix';
 
 export default function getOriginPhaseLinkTypeDesc(
-  originPhaseLink: RendererPhaseLink,
+  originPhaseLink: RendererOriginPhaseLink,
   bracketType: number,
 ) {
   if (originPhaseLink.type === 1) {
@@ -56,5 +56,5 @@ export default function getOriginPhaseLinkTypeDesc(
   if (originPhaseLink.type === 2) {
     return 'Remainder';
   }
-  return 'UNKNOWN';
+  throw new Error(`Unexpected${originPhaseLink.type} type`);
 }

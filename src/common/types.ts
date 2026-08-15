@@ -1,23 +1,31 @@
-type BasePhaseLink = {
+type CommonPhaseLink = {
   destPhaseId: number;
   maintainMatchup: boolean;
   isDefault: boolean;
-  // 1 placement 2 remainder 3 direct
-  type: number;
   destSeedOrder: number;
   destBracketSide: number;
-  originPlacement: number | null;
-  originPhaseId: number | null;
+};
+
+type OriginPhaseFields = {
+  type: 1 | 2;
+  originPlacement: number;
+  originPhaseId: number;
   originLosses: number | null;
 };
 
-export type NewOriginPhaseLink = BasePhaseLink & {
-  cId: string;
-};
+type DestPhaseLink = CommonPhaseLink & (OriginPhaseFields | { type: 3 });
+type OriginPhaseLink = CommonPhaseLink & OriginPhaseFields;
 
-export type RendererPhaseLink = BasePhaseLink & {
+type RendererFields = {
   id: number;
   numSeeds: number;
+};
+
+export type RendererDestPhaseLink = DestPhaseLink & RendererFields;
+export type RendererOriginPhaseLink = OriginPhaseLink & RendererFields;
+
+export type NewOriginPhaseLink = OriginPhaseLink & {
+  cId: string;
 };
 
 export type RendererPhase = {
@@ -26,8 +34,8 @@ export type RendererPhase = {
   bracketType: number;
   groupCount: number;
   numProgressing: number;
-  destPhaseLinks: RendererPhaseLink[];
-  originPhaseLinks: RendererPhaseLink[];
+  destPhaseLinks: RendererDestPhaseLink[];
+  originPhaseLinks: RendererOriginPhaseLink[];
   winnersTargetPhaseId: number | null;
 };
 

@@ -17,7 +17,7 @@ import SelectedPhase from './SelectedPhase';
 import getBracketTypeDesc from './getBracketTypeDesc';
 import getOriginPhaseLinkTypeDesc from './getOriginPhaseLinkTypeDesc';
 import getDestBracketSideDesc from './getDestBracketSideDesc';
-import getOriginBracketSideDesc from './getOriginBracketSideDesc';
+import getDestPhaseLinkOriginBracketSideDesc from './getDestPhaseLinkOriginBracketSideDesc';
 
 const Cell = styled(TableCell)`
   padding: 4px;
@@ -69,11 +69,11 @@ export default function SelectedEvent({
                       <TableRow key={destPhaseLink.id}>
                         <Cell>{destPhaseLink.numSeeds}</Cell>
                         <Cell>
-                          {destPhaseLink.originPhaseId === null
+                          {destPhaseLink.type === 3
                             ? 'Seeded'
                             : idToPhase.get(destPhaseLink.originPhaseId)?.name}
-                          {destPhaseLink.originPhaseId !== null &&
-                            getOriginBracketSideDesc(
+                          {destPhaseLink.type !== 3 &&
+                            getDestPhaseLinkOriginBracketSideDesc(
                               idToPhase.get(destPhaseLink.originPhaseId)!
                                 .bracketType,
                               destPhaseLink,

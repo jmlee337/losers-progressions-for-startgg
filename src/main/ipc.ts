@@ -4,26 +4,11 @@ import {
   SelectableEvent,
   RendererTournament,
   RendererEvent,
-  RendererPhaseLink,
   RendererPhase,
   NewOriginPhaseLink,
+  RendererDestPhaseLink,
+  RendererOriginPhaseLink,
 } from '../common/types';
-
-function toRendererPhaseLink(jsonPhaseLink: any): RendererPhaseLink {
-  return {
-    id: jsonPhaseLink.id,
-    numSeeds: jsonPhaseLink.numSeeds,
-    destPhaseId: jsonPhaseLink.destPhaseId,
-    maintainMatchup: jsonPhaseLink.maintainMatchup,
-    isDefault: jsonPhaseLink.isDefault,
-    type: jsonPhaseLink.type,
-    destSeedOrder: jsonPhaseLink.destSeedOrder,
-    destBracketSide: jsonPhaseLink.destBracketSide,
-    originPlacement: jsonPhaseLink.originPlacement,
-    originPhaseId: jsonPhaseLink.originPhaseId,
-    originLosses: jsonPhaseLink.originLosses,
-  };
-}
 
 function toDestOriginRendererPhaseLinks(
   jsonPhaseLinks: any[],
@@ -32,10 +17,38 @@ function toDestOriginRendererPhaseLinks(
   return {
     originPhaseLinks: jsonPhaseLinks
       .filter((jsonPhaseLink) => jsonPhaseLink.originPhaseId === phaseId)
-      .map(toRendererPhaseLink),
+      .map(
+        (jsonPhaseLink): RendererOriginPhaseLink => ({
+          id: jsonPhaseLink.id,
+          numSeeds: jsonPhaseLink.numSeeds,
+          destPhaseId: jsonPhaseLink.destPhaseId,
+          maintainMatchup: jsonPhaseLink.maintainMatchup,
+          isDefault: jsonPhaseLink.isDefault,
+          type: jsonPhaseLink.type,
+          destSeedOrder: jsonPhaseLink.destSeedOrder,
+          destBracketSide: jsonPhaseLink.destBracketSide,
+          originPlacement: jsonPhaseLink.originPlacement,
+          originPhaseId: jsonPhaseLink.originPhaseId,
+          originLosses: jsonPhaseLink.originLosses,
+        }),
+      ),
     destPhaseLinks: jsonPhaseLinks
       .filter((jsonPhaseLink) => jsonPhaseLink.destPhaseId === phaseId)
-      .map(toRendererPhaseLink)
+      .map(
+        (jsonPhaseLink): RendererDestPhaseLink => ({
+          id: jsonPhaseLink.id,
+          numSeeds: jsonPhaseLink.numSeeds,
+          destPhaseId: jsonPhaseLink.destPhaseId,
+          maintainMatchup: jsonPhaseLink.maintainMatchup,
+          isDefault: jsonPhaseLink.isDefault,
+          type: jsonPhaseLink.type,
+          destSeedOrder: jsonPhaseLink.destSeedOrder,
+          destBracketSide: jsonPhaseLink.destBracketSide,
+          originPlacement: jsonPhaseLink.originPlacement,
+          originPhaseId: jsonPhaseLink.originPhaseId,
+          originLosses: jsonPhaseLink.originLosses,
+        }),
+      )
       .sort((a, b) => a.destSeedOrder - b.destSeedOrder),
   };
 }
@@ -326,8 +339,8 @@ export default async function setupIPCs() {
         }
 
         const { id } = jsonPhase;
-        let destPhaseLinks: RendererPhaseLink[] = [];
-        let originPhaseLinks: RendererPhaseLink[] = [];
+        let destPhaseLinks: RendererDestPhaseLink[] = [];
+        let originPhaseLinks: RendererOriginPhaseLink[] = [];
         const jsonPhaseLinks = json.entities?.phaseLink;
         if (Array.isArray(jsonPhaseLinks)) {
           ({ destPhaseLinks, originPhaseLinks } =
@@ -358,7 +371,7 @@ export default async function setupIPCs() {
     async (
       event,
       phaseId: number,
-      originPhaseLinksIn: (NewOriginPhaseLink | RendererPhaseLink)[],
+      originPhaseLinksIn: (NewOriginPhaseLink | RendererOriginPhaseLink)[],
     ): Promise<RendererPhase> => {
       const json = await fetchWithCookie(
         `https://www.start.gg/api/-/rest/phase/${phaseId}`,

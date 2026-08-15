@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import {
   NewOriginPhaseLink,
   RendererEvent,
-  RendererPhaseLink,
+  RendererOriginPhaseLink,
   RendererPhase,
   RendererTournament,
   SelectableEvent,
@@ -29,7 +29,7 @@ const electronHandler = {
     ipcRenderer.invoke('getEvent', event),
   putOriginPhaseLinks: (
     phaseId: number,
-    originPhaseLinks: (NewOriginPhaseLink | RendererPhaseLink)[],
+    originPhaseLinks: (NewOriginPhaseLink | RendererOriginPhaseLink)[],
   ): Promise<RendererPhase> =>
     ipcRenderer.invoke('putOriginPhaseLinks', phaseId, originPhaseLinks),
   putNumProgressing: (
