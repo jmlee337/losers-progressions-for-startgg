@@ -472,7 +472,7 @@ export default function SelectedPhase({
                           i += 1
                         ) {
                           if (destPhase.destPhaseLinks[i].destBracketSide > 1) {
-                            destSeedOrder = i;
+                            destSeedOrder = i - 1;
                             break;
                           }
                         }
