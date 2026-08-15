@@ -19,6 +19,7 @@ import { JSX, useCallback, useEffect, useMemo, useState } from 'react';
 import { DeleteForever } from '@mui/icons-material';
 import {
   NewOriginPhaseLink,
+  RendererDestPhaseLink,
   RendererOriginPhaseLink,
   RendererPhase,
 } from '../common/types';
@@ -30,6 +31,7 @@ import {
   singleElimPlacementToTopN,
 } from '../common/constants';
 import withOrdinalSuffix from './withOrdinalSuffix';
+import getDestPhaseLinkOriginBracketSideDesc from './getDestPhaseLinkOriginBracketSideDesc';
 
 function arrayRange(start: number, stop: number) {
   if (start > stop) {
@@ -149,6 +151,25 @@ export default function SelectedPhase({
   openError: (message: string) => void;
 }) {
   const [fetching, setFetching] = useState(false);
+
+  const putDestPhaseLinks = useCallback(
+    async (phaseId: number, newDestPhaseLinks: RendererDestPhaseLink[]) => {
+      try {
+        setFetching(true);
+        setPhase(
+          await window.electron.putDestPhaseLinks(phaseId, newDestPhaseLinks),
+        );
+        await refreshEvent();
+      } catch (e: unknown) {
+        if (e instanceof Error) {
+          openError(e.message);
+        }
+      } finally {
+        setFetching(false);
+      }
+    },
+    [openError, refreshEvent, setPhase],
+  );
 
   const putNumProgressing = useCallback(
     async (
@@ -430,14 +451,84 @@ export default function SelectedPhase({
           }}
         >
           <Typography variant="h5">{phase.name}</Typography>
-          <Typography variant="caption" style={{ marginBottom: '16px' }}>
+          <Typography variant="caption">
             {getBracketTypeDesc(phase.bracketType)} x{phase.groupCount}
           </Typography>
+          {phase.destPhaseLinks.length > 0 && (
+            <>
+              <Divider textAlign="right">
+                <DialogContentText>In</DialogContentText>
+              </Divider>
+              <List disablePadding>
+                {phase.destPhaseLinks.map((destPhaseLink) => (
+                  <ListItem key={destPhaseLink.id} disableGutters>
+                    <ListItemText>
+                      {destPhaseLink.numSeeds}
+                      {': '}
+                      {destPhaseLink.type === 3
+                        ? 'Seeded'
+                        : idToPhase.get(destPhaseLink.originPhaseId)?.name}
+                      {destPhaseLink.type !== 3 &&
+                        getDestPhaseLinkOriginBracketSideDesc(
+                          idToPhase.get(destPhaseLink.originPhaseId)!
+                            .bracketType,
+                          destPhaseLink,
+                        )}
+                    </ListItemText>
+                    {phase.bracketType === 2 && (
+                      <Select
+                        disabled={fetching}
+                        size="small"
+                        style={{ marginLeft: '8px' }}
+                        value={destPhaseLink.destBracketSide}
+                        onChange={(event) => {
+                          const newDestPhaseLinks = structuredClone(
+                            phase.destPhaseLinks,
+                          );
+
+                          const destBracketSide = event.target.value;
+                          let destSeedOrder = 99;
+                          if (
+                            phase.bracketType === 2 &&
+                            destBracketSide === 1
+                          ) {
+                            for (
+                              let i = 0;
+                              i < phase.destPhaseLinks.length;
+                              i += 1
+                            ) {
+                              if (phase.destPhaseLinks[i].destBracketSide > 1) {
+                                destSeedOrder = i - 1;
+                                break;
+                              }
+                            }
+                          }
+
+                          // eslint-disable-next-line no-restricted-syntax
+                          for (const newDestPhaseLink of newDestPhaseLinks) {
+                            if (newDestPhaseLink.id === destPhaseLink.id) {
+                              newDestPhaseLink.destBracketSide =
+                                destBracketSide;
+                              newDestPhaseLink.destSeedOrder = destSeedOrder;
+                            }
+                          }
+                          putDestPhaseLinks(phase.id, newDestPhaseLinks);
+                        }}
+                      >
+                        <MenuItem value={1}>Winners</MenuItem>
+                        <MenuItem value={2}>Losers</MenuItem>
+                      </Select>
+                    )}
+                  </ListItem>
+                ))}
+              </List>
+            </>
+          )}
+          <Divider textAlign="right">
+            <DialogContentText>Out</DialogContentText>
+          </Divider>
           {phase.originPhaseLinks.length > 0 && (
-            <List
-              disablePadding
-              style={{ marginTop: '-8px', marginBottom: '8px' }}
-            >
+            <List disablePadding>
               {phase.originPhaseLinks.map((originPhaseLink) => (
                 <ListItem key={originPhaseLink.id} disableGutters>
                   <ListItemText>
@@ -521,80 +612,73 @@ export default function SelectedPhase({
           {showNumProgressing &&
             numProgressingMenuItems.length > 0 &&
             destinationPhaseMenuItems.length > 0 && (
-              <>
-                <Divider textAlign="right">
-                  <DialogContentText variant="caption">
-                    Normal Progressions
-                  </DialogContentText>
-                </Divider>
-                <Stack
-                  direction="row"
-                  style={{
-                    alignSelf: 'end',
-                    gap: '8px',
-                    paddingTop: '12px',
-                    marginBottom: '16px',
-                  }}
-                >
-                  <FormControl>
-                    <InputLabel id="num-progressing-input-label">
-                      Per Pool
-                    </InputLabel>
-                    <Select
-                      disabled={fetching}
-                      label="Per Pool"
-                      labelId="num-progressing-input-label"
-                      name="numProgressing"
-                      size="small"
-                      style={{ width: '126px' }}
-                      value={numProgressing}
-                      onChange={(ev) => {
-                        setNumProgressing(ev.target.value);
-                      }}
-                    >
-                      {numProgressingMenuItems}
-                    </Select>
-                  </FormControl>
-                  <FormControl>
-                    <InputLabel id="num-progressing-destination-phase-input-label">
-                      Destination Phase
-                    </InputLabel>
-                    <Select
-                      disabled={fetching}
-                      label="Destination Phase"
-                      labelId="num-progressing-destination-phase-input-label"
-                      name="winnersTargetPhaseId"
-                      size="small"
-                      style={{ width: '228px' }}
-                      value={normalDestinationPhaseId}
-                      onChange={(ev) => {
-                        setNormalDestinationPhaseId(ev.target.value);
-                      }}
-                    >
-                      {destinationPhaseMenuItems}
-                    </Select>
-                  </FormControl>
-                  <Button
+              <Stack
+                direction="row"
+                style={{
+                  alignSelf: 'end',
+                  gap: '8px',
+                  paddingTop: '12px',
+                  marginBottom: '16px',
+                }}
+              >
+                <FormControl>
+                  <InputLabel id="num-progressing-input-label">
+                    Per Pool
+                  </InputLabel>
+                  <Select
                     disabled={fetching}
-                    variant="contained"
-                    style={{ width: '70px' }}
-                    onClick={() => {
-                      if (normalDestinationPhaseId === 0) {
-                        return;
-                      }
-
-                      putNumProgressing(
-                        phase.id,
-                        phase.bracketType,
-                        numProgressing,
-                        normalDestinationPhaseId,
-                      );
+                    label="Per Pool"
+                    labelId="num-progressing-input-label"
+                    name="numProgressing"
+                    size="small"
+                    style={{ width: '126px' }}
+                    value={numProgressing}
+                    onChange={(ev) => {
+                      setNumProgressing(ev.target.value);
                     }}
                   >
-                    Save
-                  </Button>
-                </Stack>
-              </>
+                    {numProgressingMenuItems}
+                  </Select>
+                </FormControl>
+                <FormControl>
+                  <InputLabel id="num-progressing-destination-phase-input-label">
+                    Destination Phase
+                  </InputLabel>
+                  <Select
+                    disabled={fetching}
+                    label="Destination Phase"
+                    labelId="num-progressing-destination-phase-input-label"
+                    name="winnersTargetPhaseId"
+                    size="small"
+                    style={{ width: '228px' }}
+                    value={normalDestinationPhaseId}
+                    onChange={(ev) => {
+                      setNormalDestinationPhaseId(ev.target.value);
+                    }}
+                  >
+                    {destinationPhaseMenuItems}
+                  </Select>
+                </FormControl>
+                <Button
+                  disabled={fetching}
+                  variant="contained"
+                  style={{ width: '70px' }}
+                  onClick={() => {
+                    if (normalDestinationPhaseId === 0) {
+                      return;
+                    }
+
+                    putNumProgressing(
+                      phase.id,
+                      phase.bracketType,
+                      numProgressing,
+                      normalDestinationPhaseId,
+                    );
+                  }}
+                >
+                  Save
+                </Button>
+              </Stack>
             )}
           {phase.numProgressing > 0 &&
             phase.originPhaseLinks.length > 0 &&

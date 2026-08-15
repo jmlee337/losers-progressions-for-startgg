@@ -365,6 +365,52 @@ export default async function setupIPCs() {
     },
   );
 
+  ipcMain.removeAllListeners('putDestPhaseLinks');
+  ipcMain.handle(
+    'putDestPhaseLinks',
+    async (
+      event,
+      phaseId: number,
+      destPhaseLinksIn: RendererDestPhaseLink[],
+    ): Promise<RendererPhase> => {
+      const json = await fetchWithCookie(
+        `https://www.start.gg/api/-/rest/phase/${phaseId}`,
+        'PUT',
+        JSON.stringify({
+          destPhaseLinks: destPhaseLinksIn,
+        }),
+      );
+      if (!Array.isArray(json.entities?.phase)) {
+        throw new Error('no phase array');
+      }
+
+      const jsonPhase = (json.entities.phase as any[]).find(
+        (phase) => phase.id === phaseId,
+      );
+      if (jsonPhase === undefined) {
+        throw new Error('no updated phase');
+      }
+
+      const jsonPhaseLinks = json.entities?.phaseLink;
+      if (!Array.isArray(jsonPhaseLinks)) {
+        throw new Error('no phaseLink array');
+      }
+
+      const { destPhaseLinks, originPhaseLinks } =
+        toDestOriginRendererPhaseLinks(jsonPhaseLinks, phaseId);
+      return {
+        id: phaseId,
+        name: jsonPhase.name,
+        bracketType: jsonPhase.bracketType,
+        groupCount: jsonPhase.groupCount,
+        destPhaseLinks,
+        originPhaseLinks,
+        numProgressing: jsonPhase.numProgressing ?? 0,
+        winnersTargetPhaseId: jsonPhase.winnersTargetPhaseId,
+      };
+    },
+  );
+
   ipcMain.removeAllListeners('putOriginPhaseLinks');
   ipcMain.handle(
     'putOriginPhaseLinks',
