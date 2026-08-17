@@ -16,7 +16,7 @@ import {
   Typography,
 } from '@mui/material';
 import { JSX, useCallback, useEffect, useMemo, useState } from 'react';
-import { DeleteForever } from '@mui/icons-material';
+import { ArrowDownward, ArrowUpward, DeleteForever } from '@mui/icons-material';
 import {
   NewOriginPhaseLink,
   RendererDestPhaseLink,
@@ -460,7 +460,7 @@ export default function SelectedPhase({
                 <DialogContentText>In</DialogContentText>
               </Divider>
               <List disablePadding>
-                {phase.destPhaseLinks.map((destPhaseLink) => (
+                {phase.destPhaseLinks.map((destPhaseLink, index) => (
                   <ListItem key={destPhaseLink.id} disableGutters>
                     <ListItemText>
                       {destPhaseLink.numSeeds}
@@ -519,6 +519,42 @@ export default function SelectedPhase({
                         <MenuItem value={2}>Losers</MenuItem>
                       </Select>
                     )}
+                    <IconButton
+                      disabled={
+                        fetching ||
+                        index === 0 ||
+                        phase.destPhaseLinks[index - 1].destBracketSide <
+                          destPhaseLink.destBracketSide
+                      }
+                      onClick={() => {
+                        const newDestPhaseLinks = structuredClone(
+                          phase.destPhaseLinks,
+                        );
+                        newDestPhaseLinks[index - 1].destSeedOrder += 1;
+                        newDestPhaseLinks[index].destSeedOrder -= 1;
+                        putDestPhaseLinks(phase.id, newDestPhaseLinks);
+                      }}
+                    >
+                      <ArrowUpward />
+                    </IconButton>
+                    <IconButton
+                      disabled={
+                        fetching ||
+                        index === phase.destPhaseLinks.length - 1 ||
+                        phase.destPhaseLinks[index + 1].destBracketSide >
+                          destPhaseLink.destBracketSide
+                      }
+                      onClick={() => {
+                        const newDestPhaseLinks = structuredClone(
+                          phase.destPhaseLinks,
+                        );
+                        newDestPhaseLinks[index].destSeedOrder += 1;
+                        newDestPhaseLinks[index + 1].destSeedOrder -= 1;
+                        putDestPhaseLinks(phase.id, newDestPhaseLinks);
+                      }}
+                    >
+                      <ArrowDownward />
+                    </IconButton>
                   </ListItem>
                 ))}
               </List>
