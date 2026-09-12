@@ -282,19 +282,20 @@ export default async function setupIPCs() {
         throw new Error('no tournament in response');
       }
 
-      const eventIdToPhaseIds = new Map<number, number[]>();
+      const eventIdToPhases = new Map<
+        number,
+        { id: number; state: number }[]
+      >();
       const phasesJson = json.entities?.phase;
       if (Array.isArray(phasesJson)) {
-        phasesJson
-          .filter((phaseJson) => phaseJson.state === 1)
-          .forEach((phaseJson) => {
-            let phaseIds = eventIdToPhaseIds.get(phaseJson.eventId);
-            if (!phaseIds) {
-              phaseIds = [];
-              eventIdToPhaseIds.set(phaseJson.eventId, phaseIds);
-            }
-            phaseIds.push(phaseJson.id);
-          });
+        phasesJson.forEach((phaseJson) => {
+          let phases = eventIdToPhases.get(phaseJson.eventId);
+          if (!phases) {
+            phases = [];
+            eventIdToPhases.set(phaseJson.eventId, phases);
+          }
+          phases.push({ id: phaseJson.id, state: phaseJson.state });
+        });
       }
 
       const events: SelectableEvent[] = [];
@@ -302,11 +303,15 @@ export default async function setupIPCs() {
       if (Array.isArray(eventsJson)) {
         eventsJson.forEach((eventJson) => {
           const { id } = eventJson;
-          const phaseIds = eventIdToPhaseIds.get(id);
-          if (phaseIds && phaseIds.length > 1) {
+          const phases = eventIdToPhases.get(id);
+          if (
+            phases &&
+            phases.length > 1 &&
+            phases.some((phase) => phase.state === 1)
+          ) {
             events.push({
               id,
-              phaseIds,
+              phaseIds: phases.map((phase) => phase.id),
               name: eventJson.name,
             });
           }
@@ -352,6 +357,7 @@ export default async function setupIPCs() {
           destPhaseLinks,
           originPhaseLinks,
           name: jsonPhase.name,
+          state: jsonPhase.state,
           bracketType: jsonPhase.bracketType,
           groupCount: jsonPhase.groupCount,
           numProgressing: jsonPhase.numProgressing ?? 0,
@@ -401,6 +407,7 @@ export default async function setupIPCs() {
       return {
         id: phaseId,
         name: jsonPhase.name,
+        state: jsonPhase.state,
         bracketType: jsonPhase.bracketType,
         groupCount: jsonPhase.groupCount,
         destPhaseLinks,
@@ -447,6 +454,7 @@ export default async function setupIPCs() {
       return {
         id: phaseId,
         name: jsonPhase.name,
+        state: jsonPhase.state,
         bracketType: jsonPhase.bracketType,
         groupCount: jsonPhase.groupCount,
         destPhaseLinks,
@@ -498,6 +506,7 @@ export default async function setupIPCs() {
       return {
         id: phaseId,
         name: jsonPhase.name,
+        state: jsonPhase.state,
         bracketType: jsonPhase.bracketType,
         groupCount: jsonPhase.groupCount,
         destPhaseLinks,

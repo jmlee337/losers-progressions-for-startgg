@@ -31,6 +31,7 @@ export type NewOriginPhaseLink = OriginPhaseLink & {
 export type RendererPhase = {
   id: number;
   name: string;
+  state: number;
   bracketType: number;
   groupCount: number;
   numProgressing: number;

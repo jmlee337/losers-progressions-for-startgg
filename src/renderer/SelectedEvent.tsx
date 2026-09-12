@@ -120,6 +120,7 @@ export default function SelectedEvent({
           </CardContent>
           <CardActions>
             <Button
+              disabled={phase.state !== 1}
               onClick={() => {
                 setSelectedPhase(phase);
               }}
